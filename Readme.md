@@ -1,6 +1,8 @@
 # Lab 2 — Wireshark & Network Analysis
 
 WATCH THIS VIDEO!!!!!!
+
+
 https://www.loom.com/share/16d4d879587149f49e6aa79af0d5b3a7
 
 **Platform:** Wireshark (Free) — Local Machine or Azure VM
@@ -17,11 +19,98 @@ This lab uses **Wireshark** to capture and analyse live network traffic — movi
 
 **The business problem this solves:** networks carry every piece of data an organisation produces — logins, database queries, file transfers, API calls. When something breaks — a service is unreachable, a user reports slow performance, a security alert fires — the network is almost always involved, and the only way to know what's actually happening is to look at the packets. This lab builds the foundational skill of capturing traffic, filtering it down to what matters, and reconstructing full conversations between hosts — the same skill set used to read cloud-native tools like Azure Network Watcher and VPC flow logs.
 
----
 
-## 🏗️ Architecture — Traffic Flow
 
-![Wireshark Network Analysis Architecture](./architecture-diagram.svg)
+
+<svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+
+  <rect x="0" y="0" width="1000" height="640" fill="#0f172a"/>
+
+  <text x="500" y="36" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="700">Lab 2 — Wireshark Network Analysis</text>
+  <text x="500" y="58" text-anchor="middle" fill="#94a3b8" font-size="13">Traffic Flow: Internet → Local Network → Packet Capture → Analysis</text>
+
+  <!-- Internet -->
+  <rect x="30" y="95" width="150" height="70" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="105" y="125" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">Internet</text>
+  <text x="105" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">DNS servers · web servers</text>
+
+  <line x1="180" y1="130" x2="230" y2="130" stroke="#38bdf8" stroke-width="2" marker-end="url(#a1)"/>
+
+  <!-- Router -->
+  <rect x="230" y="95" width="150" height="70" rx="8" fill="#1e293b" stroke="#0ea5e9" stroke-width="1.5"/>
+  <text x="305" y="125" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">Router / Modem</text>
+  <text x="305" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">Network gateway</text>
+
+  <line x1="380" y1="130" x2="430" y2="130" stroke="#38bdf8" stroke-width="2" marker-end="url(#a1)"/>
+
+  <!-- Switch -->
+  <rect x="430" y="95" width="150" height="70" rx="8" fill="#1e293b" stroke="#0ea5e9" stroke-width="1.5"/>
+  <text x="505" y="125" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">Local Switch</text>
+  <text x="505" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">Ethernet / Wi-Fi</text>
+
+  <line x1="505" y1="165" x2="505" y2="205" stroke="#38bdf8" stroke-width="2" marker-end="url(#a1)"/>
+
+  <!-- NIC + promiscuous -->
+  <rect x="330" y="205" width="350" height="70" rx="8" fill="#1e293b" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="505" y="232" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Network Interface Card</text>
+  <text x="505" y="250" text-anchor="middle" fill="#d8b4fe" font-size="10.5">Promiscuous mode enabled by Wireshark</text>
+  <text x="505" y="265" text-anchor="middle" fill="#94a3b8" font-size="9.5">captures every frame on the segment, not just traffic addressed to this host</text>
+
+  <line x1="505" y1="275" x2="505" y2="315" stroke="#a855f7" stroke-width="2" marker-end="url(#a2)"/>
+
+  <!-- Wireshark core -->
+  <rect x="280" y="315" width="450" height="90" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="505" y="342" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Wireshark — Live Capture</text>
+  <text x="505" y="362" text-anchor="middle" fill="#86efac" font-size="10.5">Full packet capture held in memory (.pcapng)</text>
+  <text x="505" y="378" text-anchor="middle" fill="#94a3b8" font-size="9.5">Capture filters (optional, applied before recording) vs. Display filters (applied after, non-destructive)</text>
+  <text x="505" y="395" text-anchor="middle" fill="#94a3b8" font-size="9.5">tshark -i eth0 -w capture.pcapng   ·   remote / headless capture equivalent</text>
+
+  <line x1="505" y1="405" x2="505" y2="440" stroke="#22c55e" stroke-width="2" marker-end="url(#a3)"/>
+
+  <!-- Filters row -->
+  <text x="505" y="455" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="600">Display Filters Applied</text>
+
+  <rect x="35" y="465" width="220" height="60" rx="6" fill="#052e16" stroke="#22c55e"/>
+  <text x="145" y="486" text-anchor="middle" fill="#86efac" font-size="10" font-weight="600">dns</text>
+  <text x="145" y="502" text-anchor="middle" fill="#bbf7d0" font-size="9">Query ↔ response pair</text>
+  <text x="145" y="515" text-anchor="middle" fill="#bbf7d0" font-size="9">A record → IP address</text>
+
+  <rect x="270" y="465" width="220" height="60" rx="6" fill="#0c4a6e" stroke="#38bdf8"/>
+  <text x="380" y="486" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="600">tcp.flags.syn == 1</text>
+  <text x="380" y="502" text-anchor="middle" fill="#bae6fd" font-size="9">SYN → SYN-ACK → ACK</text>
+  <text x="380" y="515" text-anchor="middle" fill="#bae6fd" font-size="9">three-way handshake</text>
+
+  <rect x="505" y="465" width="220" height="60" rx="6" fill="#7c2d12" stroke="#f97316"/>
+  <text x="615" y="486" text-anchor="middle" fill="#fdba74" font-size="10" font-weight="600">http.request.method == POST</text>
+  <text x="615" y="502" text-anchor="middle" fill="#fed7aa" font-size="9">Cleartext credentials visible</text>
+  <text x="615" y="515" text-anchor="middle" fill="#fed7aa" font-size="9">demonstrates need for HTTPS</text>
+
+  <rect x="740" y="465" width="225" height="60" rx="6" fill="#3b0764" stroke="#a855f7"/>
+  <text x="852" y="486" text-anchor="middle" fill="#d8b4fe" font-size="10" font-weight="600">Follow → TCP Stream</text>
+  <text x="852" y="502" text-anchor="middle" fill="#e9d5ff" font-size="9">Full request/response conversation</text>
+  <text x="852" y="515" text-anchor="middle" fill="#e9d5ff" font-size="9">used for incident reconstruction</text>
+
+  <!-- bottom note -->
+  <rect x="35" y="545" width="930" height="60" rx="6" fill="#1c1917" stroke="#eab308" stroke-width="1.2"/>
+  <text x="500" y="567" text-anchor="middle" fill="#fde047" font-size="11" font-weight="600">Cloud parallel</text>
+  <text x="500" y="586" text-anchor="middle" fill="#fef9c3" font-size="9.5">The same mental model — source/destination, handshake state, protocol, payload — applies directly to reading Azure Network Watcher packet captures and VPC/NSG flow logs</text>
+
+  <defs>
+    <marker id="a1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8"/>
+    </marker>
+    <marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#a855f7"/>
+    </marker>
+    <marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#22c55e"/>
+    </marker>
+  </defs>
+</svg>
+
+
+![Wireshark Network Analysis Architecture](./architecture-diagram.svg) <img width="234" height="150" alt="architecture-diagram" src="https://github.com/user-attachments/assets/bab71cf3-9cf9-4821-ac7c-7773be1d6a68" />
+
 
 **Flow summary:** Internet → router/modem → local switch → network interface card (promiscuous mode) → Wireshark live capture (`.pcapng`) → display filters isolate DNS, TCP handshake, HTTP, and full-stream views.
 
